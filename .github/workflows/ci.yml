@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-and-test:
+    name: Lint & Test (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: |
+          pip install -e ".[all]"
+          pip install pytest pytest-asyncio ruff
+
+      - name: Lint with ruff
+        run: ruff check src/ --select E,F,W --ignore E501
+        continue-on-error: true
+
+      - name: Run tests
+        env:
+          # 测试时使用假 Key，不真实调用 LLM
+          ONION_MCP_API_KEY: "test-key-ci"
+          ONION_MCP_MODEL:   "gpt-4o-mini"
+        run: pytest tests/ -v --tb=short
+        continue-on-error: true
+
+  # 验证 MCP Server 能正常启动并列出工具
+  smoke-test:
+    name: Smoke Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install
+        run: pip install -e ".[all]"
+
+      - name: Verify import & tool count
+        run: |
+          python - <<'EOF'
+          from onion_mcp_server.server import ALL_TOOLS
+          print(f"✅ 工具数量: {len(ALL_TOOLS)}")
+          assert len(ALL_TOOLS) == 30, f"期望 30 个工具，实际 {len(ALL_TOOLS)}"
+          names = [t.name for t in ALL_TOOLS]
+          print("工具列表:", names)
+          EOF

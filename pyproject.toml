@@ -1,0 +1,41 @@
+[build-system]
+requires      = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name        = "onion-mcp-server"
+version     = "0.1.0"
+description = "A feature-rich MCP Server for onion-ai — AI chat, code review, text processing, data conversion and more."
+readme      = "README.md"
+license     = { text = "MIT" }
+requires-python = ">=3.10"
+keywords    = ["mcp", "ai", "llm", "onion", "claude", "tools"]
+authors     = [{ name = "onion-ai", email = "hi@onion-ai.dev" }]
+
+dependencies = [
+    "mcp>=1.0.0",
+    "httpx>=0.27.0",
+    "beautifulsoup4>=4.12.0",
+    "pyyaml>=6.0",
+    "pip>=26.1.1",
+]
+
+[project.optional-dependencies]
+ai = [
+    "openai>=1.0.0",
+]
+all = [
+    "openai>=1.0.0",
+    "toml>=0.10.2",
+]
+
+[project.scripts]
+onion-mcp-server = "onion_mcp_server.__main__:main"
+
+[project.urls]
+Homepage    = "https://github.com/onion-ai/mcp-server"
+Repository  = "https://github.com/onion-ai/mcp-server"
+Issues      = "https://github.com/onion-ai/mcp-server/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/onion_mcp_server"]

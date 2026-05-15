@@ -1,0 +1,68 @@
+name: Publish to PyPI
+
+on:
+  push:
+    tags:
+      - "v*.*.*"          # 推送 tag 如 v0.1.0 时触发
+  workflow_dispatch:      # 支持手动触发
+
+jobs:
+  # ── 1. 测试 ────────────────────────────────────────────────
+  test:
+    name: Test (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: |
+          pip install -e ".[all]"
+          pip install pytest pytest-asyncio
+
+      - name: Run tests
+        run: pytest tests/ -v --tb=short
+        continue-on-error: true   # 暂无测试时不阻断发布
+
+  # ── 2. 构建 & 发布 ─────────────────────────────────────────
+  publish:
+    name: Build & Publish to PyPI
+    needs: test
+    runs-on: ubuntu-latest
+    environment: pypi           # 在 GitHub 仓库 Settings → Environments 配置
+
+    permissions:
+      id-token: write           # 使用 OIDC 免密发布（Trusted Publisher）
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install build tools
+        run: pip install build hatchling
+
+      - name: Build package
+        run: python -m build
+
+      - name: Check dist
+        run: |
+          pip install twine
+          twine check dist/*
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        # 使用 Trusted Publisher，无需配置 PYPI_TOKEN
+        # 需在 PyPI 项目设置中添加 GitHub Actions 为 Trusted Publisher
